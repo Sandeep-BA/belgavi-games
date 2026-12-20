@@ -147,6 +147,8 @@ header nav{flex-wrap:wrap;justify-content:flex-end}
 .receipt strong{color:#82ffe4}
 #verdict{color:white}
 #hearResult{margin-top:9px;background:#ffdd75;color:#231953}
+.relay{display:block;margin:14px 0 4px;background:linear-gradient(115deg,#18173d,#443986);color:white;padding:15px 18px;border-radius:15px;text-decoration:none;text-align:center}
+.relay b{color:#8ffff4}
 </style><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Belgavi Games"><meta name="description" content="Play nine AI games with Pip and Nova, from training a robot to planning a rescue. 33 missions, no sign-in."><link rel="apple-touch-icon" href="pip.png"><link rel="icon" href="pip.png"><link rel="manifest" href="manifest.webmanifest"></head>
 <body class=""><section id="boot" style="max-width:480px;margin:12vh auto;padding:28px;text-align:center"><img width="125" height="125" alt="Pip" src="pip.png" style="border-radius:25px"><h1>Belgavi Games</h1><p style="color:white">Loading nine worlds with Pip and Nova…</p><p style="color:#9afbe9">If the game doesn’t start, open this link in Safari or Chrome with JavaScript enabled.</p></section>
 <main hidden>
@@ -1663,6 +1665,12 @@ function home(){
  $('content').innerHTML=`<div class="mini">33 missions · 3 difficulty settings</div><h2>Choose your world</h2>
  <div class="library">${Object.entries(catalog).map(([id,[name,desc,topic]],i)=>`<button data-game="${id}" class="tile"><span class="icon">${['✦','◉','✧','⌁','◎','⚖','⚙','◆','▦'][i]}</span><span><b>${name}</b><small>${topic}</small><small class="lit">${lights.worlds[id].done?"★ Online":lights.worlds[id].count+" / "+lights.worlds[id].total+" lit"}</small></span></button>`).join('')}</div><button class="go" id="guide">Study guide & level finder</button>`
  document.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>navigate(b.dataset.game))
+ if(location.protocol.startsWith('http')&&!SINGLE){
+  const relay=document.createElement('a')
+  relay.href='./neon-relay.html';relay.className='relay'
+  relay.innerHTML='<b>Neon Relay</b> · Racing lab &nbsp; →'
+  $('guide').before(relay)
+ }
  $('guide').onclick=()=>{
   modal('Study guide',`<p>Open any mission at any difficulty. Read the idea first or try the challenge and explain it afterwards.</p><select id="mode" aria-label="Difficulty"><option>Explorer</option><option selected>Builder</option><option>Expert</option></select>`+Object.entries(catalog).map(([id,[name]])=>`<h3>${name}</h3><details><summary>Read the lesson</summary>${studyCard(id)}</details>`+getModel(id).missions.map((v,i)=>`<details><summary>${i+1}. ${v[0]}</summary><p>${getModel(id).make(i,1).why}</p><button data-goto="${id}/${i+1}">Play this level →</button></details>`).join('')).join(''))
   document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>navigate(b.dataset.goto+'/'+$('mode').selectedIndex))
