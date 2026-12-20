@@ -1,2 +1,4 @@
-# belgavi-games
-Belgavi Games • Nine interactive AI games with Pip. Play in your browser without an account.
+# Belgavi Games
+Play nine AI games and explore 33 missions with Pip. Choose a world and try Explorer, Builder or Expert. No account is needed. Scores and optional play counters stay in the browser.
+
+Designed by Sandeep Belgavi. The playable bundle includes the notices for Three.js, Nunito and Space Grotesk.
