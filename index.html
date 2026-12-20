@@ -122,10 +122,13 @@ header nav{flex-wrap:wrap;justify-content:flex-end}
 @keyframes pipCheer{0%,100%{transform:translateY(0)}40%{transform:translateY(-8px) rotate(9deg)}75%{transform:rotate(-5deg)}}
 @keyframes pipTilt{0%{transform:rotate(0)}60%{transform:rotate(-15deg)}}
 @media(max-width:490px){.pipFace{width:48px}.reaction{padding:10px;font-size:14px}#guidance,.reaction{gap:8px}}
+.voiceNotice{background:#262050;border:1px solid #8674d2;color:white;font-size:15px;padding:10px 14px;border-radius:12px;margin:7px 0}
+#testVoice,#recover{background:#ffe071;color:#1e1944}
+@media(max-width:620px){header nav{width:100%;justify-content:center;gap:4px}header nav button{font-size:12px;padding:5px 7px}.home header .brand{margin:auto}.controls{justify-content:center}#skip{margin:0}#film .controls button{flex:1 1 42%}}
 </style><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Belgavi Games"><meta name="description" content="Play nine AI games with Pip, from training a robot to planning a rescue. 33 missions, no sign-in."><link rel="apple-touch-icon" href="pip.png"><link rel="icon" href="pip.png"><link rel="manifest" href="manifest.webmanifest"></head>
 <body class=""><section id="boot" style="max-width:480px;margin:12vh auto;padding:28px;text-align:center"><img width="125" height="125" alt="Pip" src="pip.png" style="border-radius:25px"><h1>Belgavi Games</h1><p style="color:white">Loading nine worlds and Pip’s voice…</p><p style="color:#9afbe9">If the game doesn’t start, open this link in Safari or Chrome with JavaScript enabled.</p></section>
 <main hidden>
-<header><div class="brand"><span>✦</span> Belgavi Games</div><nav><button id="home">Arcade</button><button id="levels">Levels</button><button id="voice" aria-label="Automatic Pip narration"></button><button id="sound" aria-pressed="false">Sound off</button><button id="help">Help</button></nav></header>
+<header><div class="brand"><span>✦</span> Belgavi Games</div><nav><button id="home">Arcade</button><button id="levels">Levels</button><button id="testVoice">Test voice</button><button id="voice" aria-label="Automatic Pip narration"></button><button id="sound" aria-pressed="false">Sound off</button><button id="help">Help</button></nav></header><div class="voiceNotice" id="voiceNotice" role="status" hidden></div>
 <div class="roundbar"><button id="modeBtn"></button><span id="rulesText"></span></div>
 <div id="hud" hidden><span id="lives"></span><span class="rail"><i id="trackbar"></i></span><b id="timeleft"></b><button id="listen" title="Play or skip mission instructions">▶ Pip</button><button id="pauseBtn">Pause</button></div>
 <div id="guidance" hidden><b>Pip</b><span id="advice"></span></div><div id="shell"><section class="visual"><div id="banner"></div>
@@ -932,14 +935,16 @@ const suspended=()=>document.hidden||$('modal').open||busy||talking
 function unlock(){
  if(!mixMode)return
  try{
-  if(!audio){
+  if(!audio||audio.state==='closed'){
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+    nextBeat=0;noiseBuffer=undefined
     audio=new (window.AudioContext||window.webkitAudioContext)()
     master=audio.createGain()
     master.connect(audio.destination)
     mixBus=audio.createGain();mixBus.gain.value=.57;mixBus.connect(master)
   }
   master.gain.value=1
-  if(audio.state==='suspended')audio.resume().catch(()=>{})
+  if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{})
  }catch{}
 }
 function note(midi,delay=0,length=.18,volume=.055,type='sine',bend=0){
@@ -962,13 +967,15 @@ function labelAudio(){
  $('sound').title='Cycle music and effects, mute, or effects only'
 }
 function switchAudio(){
- mixMode=(mixMode+1)%3;remember('audio',mixMode);labelAudio()
+ mixMode=(mixMode+1)%3;remember('audio',mixMode);labelAudio();voiceLabel()
  if(master)master.gain.value=0
  if(mixMode){unlock();motif(mixMode===2?[69,73,76,81]:[69,76])}
 }
 labelAudio()
 document.addEventListener('pointerdown',unlock,{passive:true})
 document.addEventListener('keydown',unlock)
+document.addEventListener('touchend',unlock,{passive:true})
+window.addEventListener('pageshow',()=>{if(audio&&mixMode)unlock()})
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(!b||b.id==='sound'||!mixMode)return
@@ -1175,7 +1182,7 @@ function screening(autoplay=true){
  <div class="badge">BELGAVI GAMES &nbsp; / &nbsp; ${title||'AI Arcade'}</div></div>
  <div class="script"><div class="tag" id="shot"></div><div aria-live="polite" id="captionText"></div>
  <progress max="${end}" value="0" aria-label="Film progress"></progress>
- <div class="controls"><button id="roll">▶ Play intro</button><button id="jump">Next scene</button><button id="skip">Skip to games →</button></div></div>`
+ <div class="controls"><button id="roll">▶ Play with sound</button><button id="recover">Hear Pip</button><button id="jump">Next scene</button><button id="skip">Skip to games →</button></div><div id="filmNotice" class="voiceNotice" role="status" hidden></div></div>`
  $('actor').append(world);cinema.showModal()
  const ctx=$('road').getContext('2d')
  function city(t){
@@ -1219,10 +1226,13 @@ function screening(autoplay=true){
  }
  function tick(now){
   if(!filmPlaying)return
-  if(lastFrame&&!document.hidden)elapsed+=Math.min(100,now-lastFrame)/1000
+  if(lastFrame&&!document.hidden){
+   elapsed+=Math.min(100,now-lastFrame)/1000
+   if(talking)elapsed=Math.min(elapsed,times[part+1]-.015)
+  }
   lastFrame=now
   if(elapsed>=end){
-   silence();filmPlaying=false;done=true;$('roll').textContent='↻ Replay';$('skip').textContent='Play now →';motif([62,69,74,78])
+   silence();filmPlaying=false;done=true;$('roll').textContent='↻ Replay with sound';$('skip').textContent='Play now →';motif([62,69,74,78])
   }else frame=requestAnimationFrame(tick)
   draw()
  }
@@ -1235,7 +1245,13 @@ function screening(autoplay=true){
    beat=nextBeat=0;frame=requestAnimationFrame(tick)
   }else{silence();cancelAnimationFrame(frame)}
  }
- $('roll').onclick=toggle
+ $('roll').onclick=()=>{if(!filmPlaying&&(!started||done))enableSpeech();toggle()}
+ $('recover').onclick=()=>{
+  enableSpeech()
+  if(!filmPlaying){filmPlaying=true;started=true;$('roll').textContent='Ⅱ Pause';frame=requestAnimationFrame(tick)}
+  done=false;elapsed=times[part];lastFrame=0
+  speak(clips[part],0,false,true);draw()
+ }
  $('jump').onclick=()=>{elapsed=times[part+1];lastFrame=0;draw()}
  $('skip').onclick=()=>{silence();cinema.close()}
  cinema.onclose=()=>{
@@ -1282,12 +1298,12 @@ function endMouth(){
  cancelAnimationFrame(actingFrame)
  moveLips(0,0)
 }
-function animateSpeech(node,start,offset){
+function animateSpeech(node,start,offset,player=null){
  const buf=node.buffer,pcm=buf.getChannelData(0),rate=buf.sampleRate
  function step(){
   if(node!==sourceNode)return
-  const pos=audio.currentTime-start
-  if(pos<0||audio.state!=='running'||document.hidden)moveLips(0,0)
+  const pos=player?player.currentTime:audio.currentTime-start
+  if(pos<0||(player?player.paused:audio.state!=='running')||document.hidden)moveLips(0,0)
   else{
    const i=Math.floor((offset+pos*node.playbackRate.value+.014)*rate)
    const a=Math.max(1,i-Math.floor(.017*rate)),b=Math.min(pcm.length,i+Math.floor(.017*rate))
@@ -1317,7 +1333,7 @@ function respond(mood,index,detail='',common=false){
  document.querySelector('.reaction')?.remove()
  if(active())$('msg').before(message)
  else $('content').prepend(message)
- if(pipOn&&mixMode&&audio)speak(pack.clips[index],0,true)
+ if(pipOn&&mixMode)speak(pack.clips[index],0,true)
  pose(mood)
  if(active())message.scrollIntoView({block:'nearest'})
  else $('content').scrollIntoView({block:'start'})
@@ -1372,8 +1388,8 @@ function applaud(grade,best){
 let pipOn=pref('voice','on')!=='off',mixBus,sourceNode,voiceToken=0,talking=false
 const tracks=recordings[GAME||'intro']
 function voiceLabel(){
- $('voice').textContent=pipOn?'Pip on':'Pip off'
- $('voice').setAttribute('aria-pressed',String(pipOn))
+ $('voice').textContent=pipOn&&mixMode?'Pip on':'Pip off'
+ $('voice').setAttribute('aria-pressed',String(Boolean(pipOn&&mixMode)))
  $('voice').title='Turn automatic narration on or off'
 }
 function duck(on){
@@ -1382,61 +1398,144 @@ function duck(on){
  gain.cancelScheduledValues(t)
  gain.setTargetAtTime(on?.22:.57,t,on?.045:.32)
 }
+const mediaVoice=new Audio()
+mediaVoice.preload='auto'
+mediaVoice.setAttribute('playsinline','')
+let usingMedia=false,voiceCheck,pausedMedia=false
+const appleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+let preferMedia=appleTouch||pref('media','no')==='yes'
+function enableSpeech(){
+ if(!mixMode){mixMode=1;remember('audio',1);labelAudio()}
+ pipOn=true;remember('voice','on');voiceLabel();unlock()
+}
+function voiceNotice(msg){
+ const el=$('filmNotice')||$('voiceNotice')
+ el.textContent=msg;el.hidden=!msg
+}
 function silence(hold=false){
+ clearInterval(voiceCheck)
+ mediaVoice.onended=mediaVoice.onerror=mediaVoice.onloadedmetadata=null
+ if(usingMedia)mediaVoice.pause()
+ usingMedia=pausedMedia=false
  voiceToken++;endMouth()
  if(sourceNode){
   sourceNode.onended=null
-  try{sourceNode.stop()}catch{}
-  sourceNode.disconnect();sourceNode=null
+  try{sourceNode.stop?.();sourceNode.disconnect?.()}catch{}
+  sourceNode=null
  }
  if(talking){last=performance.now();talking=false}
  if(!hold)duck(false)
  $('guidance').hidden=true
  $('listen').textContent='▶ Pip'
 }
-function speak(clip,offset=0,reaction=false){
+function speak(clip,offset=0,reaction=false,forceMedia=false){
  silence()
- if(!clip||!pipOn||!mixMode||!audio||audio.state==='closed')return
+ if(!clip||!pipOn||!mixMode)return
+ voiceNotice('')
  const token=voiceToken
  talking=true;duck(true)
  if(!cinema.open){
   $('guidance').hidden=reaction
   $('listen').textContent='Skip'
  }
- const data=Uint8Array.from(atob(clip[1]),ch=>ch.charCodeAt(0))
- audio.decodeAudioData(data.buffer).then(buffer=>{
+ const bytes=()=>Uint8Array.from(atob(clip[1]),ch=>ch.charCodeAt(0)).buffer
+ let attempt=0
+ const finish=()=>{if(token===voiceToken)silence(cinema.open&&filmPlaying)}
+ const failed=()=>{
   if(token!==voiceToken)return
-  if(offset>=buffer.duration){silence();return}
-  const node=audio.createBufferSource()
-  sourceNode=node;node.buffer=buffer
-  node.connect(master)
-  node.onended=()=>{if(token===voiceToken)silence(cinema.open&&filmPlaying)}
-  const start=audio.currentTime+.09
-  node.start(start,offset);animateSpeech(node,start,offset)
- }).catch(()=>{if(token===voiceToken){silence();if(!cinema.open&&!reaction)$('guidance').hidden=false}})
+  silence()
+  if(!cinema.open&&!reaction)$('guidance').hidden=false
+  voiceNotice(cinema.open?'Tap Hear Pip to retry. Check media volume and Silent Mode.':'Tap Test voice to retry. Check media volume and Silent Mode.')
+ }
+ function play(media){
+  const id=++attempt
+  const current=()=>token===voiceToken&&attempt===id
+  let progress=-1
+  function retry(){
+   if(!current())return
+   clearInterval(voiceCheck)
+   mediaVoice.onended=mediaVoice.onerror=mediaVoice.onloadedmetadata=null
+   if(usingMedia)mediaVoice.pause()
+   if(sourceNode){sourceNode.onended=null;sourceNode.stop?.();sourceNode.disconnect?.();sourceNode=null}
+   endMouth()
+   if(id<2)play(!media)
+   else failed()
+  }
+  usingMedia=media
+  voiceCheck=setInterval(()=>{
+   if(!current()||document.hidden)return
+   const pos=media?mediaVoice.currentTime:(sourceNode&&audio?.state==='running'?audio.currentTime:0)
+   if(pos<=progress||pos===0)retry()
+   else progress=pos
+  },1600)
+  try{
+   if(media){
+    mediaVoice.src='data:audio/mpeg;base64,'+clip[1]
+    mediaVoice.muted=false
+    mediaVoice.onended=()=>{if(current())finish()}
+    mediaVoice.onerror=retry
+    if(offset>0)mediaVoice.onloadedmetadata=()=>{if(current())mediaVoice.currentTime=offset}
+    const playing=mediaVoice.play()
+    playing?.catch(()=>{if(!pausedMedia)retry()})
+    // Only the HTML player is audible. A decoded copy drives the expression.
+    if(audio)audio.decodeAudioData(bytes()).then(buffer=>{
+     if(!current())return
+     sourceNode={buffer,playbackRate:{value:1}}
+     animateSpeech(sourceNode,0,0,mediaVoice)
+    }).catch(()=>{})
+   }else{
+    if(!audio||audio.state==='closed'){retry();return}
+    audio.decodeAudioData(bytes()).then(buffer=>{
+     if(!current())return
+     if(offset>=buffer.duration){finish();return}
+     const node=audio.createBufferSource()
+     sourceNode=node;node.buffer=buffer;node.connect(master)
+     node.onended=()=>{if(current())finish()}
+     const start=audio.currentTime+.07
+     node.start(start,offset);animateSpeech(node,start,offset)
+    }).catch(retry)
+   }
+  }catch{retry()}
+ }
+ play(forceMedia||preferMedia||!audio||audio.state!=='running')
 }
+document.addEventListener('visibilitychange',()=>{
+ if(!usingMedia||!talking)return
+ if(document.hidden){pausedMedia=true;mediaVoice.pause()}
+ else if(pausedMedia){
+  pausedMedia=false
+  const token=voiceToken
+  mediaVoice.play()?.catch(()=>{if(token===voiceToken){silence();voiceNotice('Tap Hear Pip or Test voice to restart sound.')}})
+ }
+})
 $('flat').innerHTML=portrait()
 $('guidance').innerHTML=portrait()+'<div><b>Pip</b> <span id="advice"></span></div>'
 function coach(){
  $('advice').textContent=tracks.level.lines[n]
- if(audio&&mixMode&&pipOn&&(audio.state==='running'||navigator.userActivation?.isActive))speak(tracks.level.clips[n])
+ if(mixMode&&pipOn&&(audio?.state==='running'||navigator.userActivation?.isActive))speak(tracks.level.clips[n])
  else if(!audio&&mixMode&&pipOn)$('guidance').hidden=false
 }
 $('listen').onclick=()=>{
  if(talking){silence();return}
  if(busy)return
- if(!mixMode){mixMode=1;remember('audio',1);labelAudio()}
- pipOn=true;remember('voice','on');voiceLabel()
+ enableSpeech()
  $('advice').textContent=tracks.level.lines[n];unlock();speak(tracks.level.clips[n])
 }
 $('voice').onclick=()=>{
- pipOn=!pipOn;remember('voice',pipOn?'on':'off');voiceLabel()
- if(!pipOn)silence()
+ if(!pipOn||!mixMode){enableSpeech();if(active())coach()}
+ else{pipOn=false;remember('voice','off');voiceLabel();silence()}
+}
+$('testVoice').onclick=()=>{
+ enableSpeech()
+ preferMedia=true;remember('media','yes')
+ speak(tracks.film.clips[0],0,true,true)
+ voiceNotice('Listen for “'+tracks.film.lines[0]+'” If quiet, turn up media volume, switch off Silent Mode and check Bluetooth.')
 }
 voiceLabel()
 document.addEventListener('click',event=>{
  const b=event.target.closest('button')
- if(b&&!['voice','listen'].includes(b.id)&&(active()||phase==='won'||phase==='lost'))silence()
+ if(b&&!cinema.open)voiceNotice('')
+ if(b&&!cinema.open&&!['voice','listen'].includes(b.id)&&(talking||active()||phase==='won'||phase==='lost'))silence()
  if(b&&active()&&b.id!=='listen'&&b.id!=='voice'){
   document.querySelector('.reaction')?.remove()
   pose('idle')
@@ -1489,7 +1588,7 @@ else{
 
 document.querySelector('main').hidden=false
 $('boot').remove()
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
 </script><!--
 Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
 

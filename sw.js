@@ -1,9 +1,9 @@
-const cacheName='belgavi-games-1.4.1-1'
+const cacheName='belgavi-games-1.4.2-voice'
 const here=new URL('./',self.location.href).href
-const game=new URL('index.html',here).href
+const game=new URL('play.html',here).href
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(cacheName)
- await c.addAll([game,'pip.png','manifest.webmanifest'])
+ await c.addAll([game,here+'pip.png',here+'manifest.webmanifest'].map(url=>new Request(url,{cache:'reload'})))
  await self.skipWaiting()
 })()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
@@ -14,7 +14,7 @@ self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url)
  if(e.request.method!=='GET'||!u.href.startsWith(here))return
  u.hash=u.search=''
- const key=u.href===here?game:u.href
+ const key=(u.href===here||u.href===here+'index.html')?game:u.href
  if(![game,here+'pip.png',here+'manifest.webmanifest'].includes(key))return
  e.respondWith(caches.open(cacheName).then(async c=>(await c.match(key))||fetch(e.request)))
 })
